@@ -3,8 +3,11 @@ import 'package:http/http.dart' as http;
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/banner_model.dart';
+
 class ApiService {
   final String baseUrl = "https://stg-ottapi.ekluvya.guru/users/api/v1";
+  static const String mediaBaseUrl = "https://stg-ottapi.ekluvya.guru/mediaview";
 
   Future identifyUser(String phone) async {
     final res = await http.post(
@@ -73,6 +76,32 @@ class ApiService {
     );
 
     return jsonDecode(res.body);
+  }
+
+  Future<List<HomeBanner>> fetchHomeBanners() async {
+    final res = await http.get(
+      Uri.parse('$mediaBaseUrl/api/v1/homebanners/banner-images'),
+    );
+
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    final bannerData =
+        decoded['response']?['data'] as List<dynamic>? ??
+        decoded['data'] as List<dynamic>? ??
+        [];
+    final bannerList = bannerData
+        .map((item) => HomeBanner.fromJson(item as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+
+    return bannerList;
+  }
+
+  static String bannerImageUrl(String path) {
+    if (path.startsWith('http')) {
+      return path;
+    }
+
+    return '$mediaBaseUrl/$path';
   }
 
   Future<dynamic> registerUser({

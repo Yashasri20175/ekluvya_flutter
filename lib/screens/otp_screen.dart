@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/api_service.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
@@ -15,10 +16,8 @@ class _OtpScreenState extends State<OtpScreen> {
   late String phone;
   late bool exists;
 
-  final List<TextEditingController> controllers = List.generate(
-    6,
-    (_) => TextEditingController(),
-  );
+  final TextEditingController otpController = TextEditingController();
+  final FocusNode otpFocusNode = FocusNode();
 
   bool loading = false;
   int timer = 30;
@@ -61,7 +60,7 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   String getOtp() {
-    return controllers.map((c) => c.text).join();
+    return otpController.text;
   }
 
   final authVM = AuthViewModel();
@@ -111,30 +110,33 @@ class _OtpScreenState extends State<OtpScreen> {
 
   @override
   void dispose() {
-    for (var c in controllers) {
-      c.dispose();
-    }
+    otpController.dispose();
+    otpFocusNode.dispose();
     super.dispose();
   }
 
   Widget otpBox(int index) {
+    final otp = otpController.text;
+    final char = index < otp.length ? otp[index] : '';
+    final isActive = otp.length == index || (otp.length == 6 && index == 5);
+
     return SizedBox(
       width: 45,
-      child: TextField(
-        controller: controllers[index],
-        keyboardType: TextInputType.number,
-        maxLength: 1,
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 20),
-        decoration: InputDecoration(
-          counterText: "",
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      height: 56,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: isActive ? Colors.black : Colors.grey.shade400,
+            width: isActive ? 1.5 : 1,
+          ),
+          borderRadius: BorderRadius.circular(8),
         ),
-        onChanged: (value) {
-          if (value.isNotEmpty && index < 5) {
-            FocusScope.of(context).nextFocus();
-          }
-        },
+        child: Center(
+          child: Text(
+            char,
+            style: const TextStyle(fontSize: 20),
+          ),
+        ),
       ),
     );
   }
@@ -185,9 +187,45 @@ class _OtpScreenState extends State<OtpScreen> {
 
             const SizedBox(height: 30),
 
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: List.generate(6, otpBox),
+            GestureDetector(
+              onTap: () => otpFocusNode.requestFocus(),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 0,
+                    width: 0,
+                    child: TextField(
+                      controller: otpController,
+                      focusNode: otpFocusNode,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(6),
+                      ],
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        counterText: '',
+                        contentPadding: EdgeInsets.zero,
+                        isCollapsed: true,
+                      ),
+                      style: const TextStyle(
+                        color: Colors.transparent,
+                        fontSize: 1,
+                      ),
+                      cursorColor: Colors.transparent,
+                      showCursor: false,
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(6, otpBox),
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 20),
