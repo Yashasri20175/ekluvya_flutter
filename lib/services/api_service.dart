@@ -4,10 +4,12 @@ import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/banner_model.dart';
+import '../models/home_stream_model.dart';
 
 class ApiService {
   final String baseUrl = "https://stg-ottapi.ekluvya.guru/users/api/v1";
-  static const String mediaBaseUrl = "https://stg-ottapi.ekluvya.guru/mediaview";
+  static const String mediaBaseUrl =
+      "https://stg-ottapi.ekluvya.guru/mediaview/api/v1";
 
   Future identifyUser(String phone) async {
     final res = await http.post(
@@ -26,7 +28,11 @@ class ApiService {
       body: jsonEncode({"code": "91", "is_phone_verified": 0, "to": phone}),
     );
 
-    return jsonDecode(res.body);
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body);
+    } else {
+      throw Exception("API failed");
+    }
   }
 
   Future validateOtp(String phone, String otp) async {
@@ -80,7 +86,7 @@ class ApiService {
 
   Future<List<HomeBanner>> fetchHomeBanners() async {
     final res = await http.get(
-      Uri.parse('$mediaBaseUrl/api/v1/homebanners/banner-images'),
+      Uri.parse('$mediaBaseUrl/homebanners/banner-images'),
     );
 
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
@@ -88,15 +94,51 @@ class ApiService {
         decoded['response']?['data'] as List<dynamic>? ??
         decoded['data'] as List<dynamic>? ??
         [];
-    final bannerList = bannerData
-        .map((item) => HomeBanner.fromJson(item as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
+    final bannerList =
+        bannerData
+            .map((item) => HomeBanner.fromJson(item as Map<String, dynamic>))
+            .toList()
+          ..sort((a, b) => a.order.compareTo(b.order));
 
     return bannerList;
   }
 
+  Future<HomeStream> fetchHomeStreams() async {
+    final res = await http.get(Uri.parse('$mediaBaseUrl/home-streams'));
+
+    if (res.statusCode != 200) {
+      return HomeStream.empty();
+    }
+
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    final response = decoded['response'];
+
+    if (response is List && response.isNotEmpty) {
+      final firstStream = response.first;
+      if (firstStream is Map<String, dynamic>) {
+        return HomeStream.fromJson(firstStream);
+      }
+    }
+
+    if (response is Map<String, dynamic>) {
+      if (response['data'] is List && (response['data'] as List).isNotEmpty) {
+        final firstStream = (response['data'] as List).first;
+        if (firstStream is Map<String, dynamic>) {
+          return HomeStream.fromJson(firstStream);
+        }
+      }
+
+      return HomeStream.fromJson(response);
+    }
+
+    return HomeStream.empty();
+  }
+
   static String bannerImageUrl(String path) {
+    if (path.trim().isEmpty) {
+      return '';
+    }
+
     if (path.startsWith('http')) {
       return path;
     }

@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  const LoginScreen({super.key});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -64,6 +64,13 @@ class _LoginScreenState extends State<LoginScreen> {
   final authVM = AuthViewModel();
 
   void sendOtp() async {
+    if (phoneController.text.length != 10) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Enter valid phone number")));
+      return;
+    }
+
     setState(() => loading = true);
 
     final result = await authVM.sendOtp(phoneController.text);

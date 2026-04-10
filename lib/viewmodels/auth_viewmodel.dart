@@ -1,7 +1,18 @@
 import '../services/api_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthViewModel {
   final ApiService api = ApiService();
+
+  String? _extractAccessToken(dynamic res) {
+    if (res is! Map<String, dynamic>) {
+      return null;
+    }
+
+    return res['response']?['access_token'] ??
+        res['token'] ??
+        res['data']?['token'];
+  }
 
   Future<Map<String, dynamic>> sendOtp(String phone) async {
     try {
@@ -20,10 +31,7 @@ class AuthViewModel {
       final res = await api.sendOtp(phone);
 
       if (res?['status'] == "success") {
-        return {
-          "success": true,
-          "exists": exists,
-        };
+        return {"success": true, "exists": exists};
       } else {
         return {"success": false, "message": "Failed to send OTP"};
       }
@@ -32,10 +40,7 @@ class AuthViewModel {
     }
   }
 
-  Future<Map<String, dynamic>> verifyOtp(
-    String phone,
-    String otp,
-  ) async {
+  Future<Map<String, dynamic>> verifyOtp(String phone, String otp) async {
     try {
       if (otp.length < 6) {
         return {"success": false, "message": "Enter full OTP"};
@@ -44,6 +49,13 @@ class AuthViewModel {
       final res = await api.validateOtp(phone, otp);
 
       if (res?['status'] == "success") {
+        final token = _extractAccessToken(res);
+
+        if (token != null) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('token', token);
+        }
+
         return {"success": true};
       } else {
         return {"success": false, "message": "Invalid OTP"};

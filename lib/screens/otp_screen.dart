@@ -16,12 +16,19 @@ class _OtpScreenState extends State<OtpScreen> {
   late String phone;
   late bool exists;
 
-  final TextEditingController otpController = TextEditingController();
-  final FocusNode otpFocusNode = FocusNode();
+  late final List<TextEditingController> otpControllers;
+  late final List<FocusNode> otpFocusNodes;
 
   bool loading = false;
   int timer = 30;
   bool isInitialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    otpControllers = List.generate(6, (_) => TextEditingController());
+    otpFocusNodes = List.generate(6, (_) => FocusNode());
+  }
 
   @override
   void didChangeDependencies() {
@@ -39,6 +46,11 @@ class _OtpScreenState extends State<OtpScreen> {
       }
 
       startTimer();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          otpFocusNodes.first.requestFocus();
+        }
+      });
       isInitialized = true;
     }
   }
@@ -60,7 +72,7 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   String getOtp() {
-    return otpController.text;
+    return otpControllers.map((controller) => controller.text).join();
   }
 
   final authVM = AuthViewModel();
@@ -110,31 +122,103 @@ class _OtpScreenState extends State<OtpScreen> {
 
   @override
   void dispose() {
-    otpController.dispose();
-    otpFocusNode.dispose();
+    for (final controller in otpControllers) {
+      controller.dispose();
+    }
+    for (final focusNode in otpFocusNodes) {
+      focusNode.dispose();
+    }
     super.dispose();
   }
 
-  Widget otpBox(int index) {
-    final otp = otpController.text;
-    final char = index < otp.length ? otp[index] : '';
-    final isActive = otp.length == index || (otp.length == 6 && index == 5);
+  void _focusOtpField(int index, {bool selectAll = false}) {
+    if (index < 0 || index >= otpFocusNodes.length) {
+      return;
+    }
 
+    otpFocusNodes[index].requestFocus();
+    final text = otpControllers[index].text;
+    otpControllers[index].selection = selectAll
+        ? TextSelection(baseOffset: 0, extentOffset: text.length)
+        : TextSelection.collapsed(offset: text.length);
+  }
+
+  void _setOtpValue(String value, {int startIndex = 0}) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) {
+      return;
+    }
+
+    for (var i = startIndex; i < otpControllers.length; i++) {
+      final digitIndex = i - startIndex;
+      otpControllers[i].text = digitIndex < digits.length ? digits[digitIndex] : '';
+    }
+
+    final nextIndex = (startIndex + digits.length).clamp(0, otpFocusNodes.length - 1);
+    _focusOtpField(nextIndex);
+
+    setState(() {});
+  }
+
+  void _handleOtpChanged(int index, String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+
+    if (digits.length > 1) {
+      _setOtpValue(digits, startIndex: index);
+      return;
+    }
+
+    otpControllers[index].value = TextEditingValue(
+      text: digits,
+      selection: TextSelection.collapsed(offset: digits.length),
+    );
+
+    if (digits.isNotEmpty && index < otpFocusNodes.length - 1) {
+      _focusOtpField(index + 1);
+    } else if (digits.isEmpty && index > 0) {
+      _focusOtpField(index - 1);
+    }
+
+    setState(() {});
+  }
+
+  Widget otpBox(int index) {
     return SizedBox(
       width: 45,
       height: 56,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: isActive ? Colors.black : Colors.grey.shade400,
-            width: isActive ? 1.5 : 1,
+      child: TextField(
+        controller: otpControllers[index],
+        focusNode: otpFocusNodes[index],
+        autofocus: index == 0,
+        keyboardType: TextInputType.number,
+        textInputAction: index == 5
+            ? TextInputAction.done
+            : TextInputAction.next,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 20),
+        cursorColor: Colors.black,
+        showCursor: true,
+        maxLength: 1,
+        autofillHints: index == 0 ? const [AutofillHints.oneTimeCode] : null,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(1),
+        ],
+        onTap: () {
+          _focusOtpField(index, selectAll: otpControllers[index].text.isNotEmpty);
+          setState(() {});
+        },
+        onChanged: (value) => _handleOtpChanged(index, value),
+        decoration: InputDecoration(
+          counterText: '',
+          contentPadding: EdgeInsets.zero,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.grey.shade400),
           ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Center(
-          child: Text(
-            char,
-            style: const TextStyle(fontSize: 20),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: Colors.black, width: 1.5),
           ),
         ),
       ),
@@ -187,45 +271,9 @@ class _OtpScreenState extends State<OtpScreen> {
 
             const SizedBox(height: 30),
 
-            GestureDetector(
-              onTap: () => otpFocusNode.requestFocus(),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 0,
-                    width: 0,
-                    child: TextField(
-                      controller: otpController,
-                      focusNode: otpFocusNode,
-                      autofocus: true,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.oneTimeCode],
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(6),
-                      ],
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        counterText: '',
-                        contentPadding: EdgeInsets.zero,
-                        isCollapsed: true,
-                      ),
-                      style: const TextStyle(
-                        color: Colors.transparent,
-                        fontSize: 1,
-                      ),
-                      cursorColor: Colors.transparent,
-                      showCursor: false,
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(6, otpBox),
-                  ),
-                ],
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: List.generate(6, otpBox),
             ),
 
             const SizedBox(height: 20),
@@ -244,7 +292,7 @@ class _OtpScreenState extends State<OtpScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: loading ? null : verifyOtp,
+                onPressed: loading || getOtp().length != 6 ? null : verifyOtp,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 15),

@@ -1,0 +1,36 @@
+[33mcommit e563954e4545d57635f77cf9cac5b1713d4bf356[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m
+Author: Yashasri2017 <yashasri@ekluvya.guru>
+Date:   Thu Apr 9 17:04:43 2026 +0530
+
+    Banner Image and OTP Resolve
+
+[33mcommit c7a93405a61019e56e9b237d82dda39ac29b8275[m[33m ([m[1;31morigin/main[m[33m)[m
+Author: Yashasri2017 <yashasri@ekluvya.guru>
+Date:   Thu Apr 9 15:58:31 2026 +0530
+
+    Updated OTP screen and fixes
+
+[33mcommit 3a951bd15a1616b4fc93c2ef8d403ebf59525b64[m
+Author: hritesh2001 <hritesh@ekluvya.guru>
+Date:   Thu Apr 9 12:36:23 2026 +0530
+
+    feat: auth flow + MVVM + registration
+
+[33mcommit 75d9bd0a80bd0b93364b799d7a29c52b72321601[m
+Merge: 9b220ad 00692f6
+Author: hritesh2001 <hritesh@ekluvya.guru>
+Date:   Wed Apr 8 18:08:31 2026 +0530
+
+    merged github + local code
+
+[33mcommit 9b220ad7abb37b9973463dcf94f821b8b2e3bfab[m
+Author: hritesh2001 <hritesh@ekluvya.guru>
+Date:   Wed Apr 8 18:03:07 2026 +0530
+
+    initial commit
+
+[33mcommit 00692f6f925f955c4abc9f0493f419a3f8cfba1c[m
+Author: hritesh2001 <hritesh@ekluvya.guru>
+Date:   Wed Apr 8 17:58:22 2026 +0530
+
+    login done
